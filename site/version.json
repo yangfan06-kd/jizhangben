@@ -1,7 +1,7 @@
 {
-    "versionCode":  133,
-    "versionName":  "2.27",
-    "notes":  "流水按时间排序：同一天内按时间从早到晚，其他交互不变。",
-    "publishedAt":  "2026-12-22T15:41:13Z",
-    "apk":  "download/jizhangben-v2.27.apk"
+    "versionCode":  134,
+    "versionName":  "2.28",
+    "notes":  "同一按天内的记录按时间排序：时间越晚越靠上（最晚在最上面，越早越靠下），没有时间的排当天最后。",
+    "publishedAt":  "2026-12-22T16:01:31Z",
+    "apk":  "download/jizhangben-v2.28.apk"
 }

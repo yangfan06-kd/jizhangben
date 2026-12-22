@@ -8,7 +8,7 @@ function loadView(runtime) {
   runtime.run(fs.readFileSync(path.join(__dirname, "..", "js", "view.js"), "utf8"));
 }
 
-test("流水展示排序：日期倒序、当天时间从早到晚、同一时间保持记账顺序、无时间排当天最后", () => {
+test("流水展示排序：日期倒序、当天时间从晚到早、同一时间保持记账顺序、无时间排当天最后", () => {
   const runtime = createRuntime();
   loadView(runtime);
   runtime.run(`
@@ -25,7 +25,7 @@ test("流水展示排序：日期倒序、当天时间从早到晚、同一时�
     ];
   `);
   const order = runtime.run("recs.slice().sort(compareRecordsForDisplay).map(r => r.note).join(',')");
-  assert.equal(order, "新一天无时间,零点,早上,后记的午饭,先记的午饭,深夜,非法时间,无时间,前一天");
+  assert.equal(order, "新一天无时间,深夜,后记的午饭,先记的午饭,早上,零点,非法时间,无时间,前一天");
   // 排序不改原数组
   assert.equal(runtime.run("recs[0].note"), "深夜");
 });
@@ -44,11 +44,11 @@ test("首页最近流水与流水页共用同一排序，且不修改原记录�
     ];
   `);
   const before = runtime.run("JSON.stringify(dataState.records.map(r => r.id))");
-  assert.equal(runtime.run("homeRecentRecords().map(r => r.note).join(',')"), "次日,凌晨,早上,中午,深夜");
+  assert.equal(runtime.run("homeRecentRecords().map(r => r.note).join(',')"), "次日,深夜,中午,早上,凌晨");
   assert.equal(runtime.run("JSON.stringify(dataState.records.map(r => r.id))"), before);
 });
 
-test("流水明细渲染顺序：同一天按时间升序，无时间排最后", () => {
+test("流水明细渲染顺序：同一天按时间降序（最晚在上），无时间排最后", () => {
   const runtime = createRuntime();
   runtime.run(`
     const nodes = {};
@@ -82,7 +82,7 @@ test("流水明细渲染顺序：同一天按时间升序，无时间排最后",
     const match = /row-note">([^<]*)</.exec(row.innerHTML);
     return match ? match[1] : "";
   }).join(",")`);
-  assert.equal(order, "次日,早上,中午,深夜,无时间");
+  assert.equal(order, "次日,深夜,中午,早上,无时间");
   // 每日合计不受当天顺序影响
   assert.match(runtime.run('nodes.detailPeriodTotals.innerHTML'), /共 5 笔/);
   assert.equal(runtime.run('nodes.list.children.filter(x => x.className === "date-head").length'), 2);

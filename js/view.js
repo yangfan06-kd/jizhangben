@@ -46,7 +46,7 @@ function detailPeriodRecords(period) {
   return recordsInDetailPeriod(dataState.records, period);
 }
 
-// 流水展示顺序：日期从新到旧；同一天按记录时间从早到晚；同一时间沿用原记账顺序（后记的在前）；没有时间的记录排在当天最后。
+// 流水展示顺序：日期从新到旧；同一天按记录时间从晚到早（时间越晚越靠上）；同一时间沿用原记账顺序（后记的在前）；没有时间的记录排在当天最后。
 function compareRecordsForDisplay(a, b) {
   const dateCompare = String((b && b.date) || "").localeCompare(String((a && a.date) || ""));
   if (dateCompare) return dateCompare;
@@ -55,7 +55,7 @@ function compareRecordsForDisplay(a, b) {
   if (timeA || timeB) {
     if (!timeA) return 1;
     if (!timeB) return -1;
-    if (timeA !== timeB) return timeA < timeB ? -1 : 1;
+    if (timeA !== timeB) return timeA < timeB ? 1 : -1;
   }
   const idA = Number(a && a.id), idB = Number(b && b.id);
   if (Number.isFinite(idA) && Number.isFinite(idB)) return idB - idA;
@@ -409,7 +409,7 @@ function renderListContents(continuation) {
     }
     empty.style.display = "none";
 
-    // 按日期从新到旧排；同一天按时间从早到晚；同一时间沿用原记账顺序（id 大的在前 = 后记的在前）；没有时间的排当天最后。
+    // 按日期从新到旧排；同一天按时间从晚到早（最晚的在最上面）；同一时间沿用原记账顺序（id 大的在前 = 后记的在前）；没有时间的排当天最后。
     sorted = [...filtered].sort(compareRecordsForDisplay);
   } else sorted = continuation.sorted;
   const dailyTotals = append ? continuation.dailyTotals : detailDailyTotals(sorted);
