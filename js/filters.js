@@ -71,7 +71,7 @@ function filterByPeriod(recs) {
     if (filterState.toDate && r.date > filterState.toDate) return false;
     // 转账的转出和转入账户都属于筛选范围。
     if (filterState.account && String(r.account) !== filterState.account && String(r.toAccount) !== filterState.account) return false;
-    const category = filterState.reportSide ? (r.category || "未分类") : r.category;
+    const category = filterState.reportSide ? reportCategoryFor(r, filterState.reportSide) : r.category;
     if (filterState.category && category !== filterState.category) return false;
     if (!matchesReportSide(r)) return false;
     return true;

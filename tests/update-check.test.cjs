@@ -100,6 +100,7 @@ test("新版：首页出现提示，去下载用系统浏览器打开下载站",
   assert.match(harness.element("androidUpdateBannerTitle").textContent, /发现新版本 v2\.10/);
   assert.equal(harness.element("androidUpdateBannerNotes").textContent, "新增应用内更新提醒。");
   assert.equal(harness.element("settingsUpdateDot").hidden, false);
+  assert.equal(harness.element("appUpdateEntryDot").hidden, false);
   assert.equal(harness.element("androidUpdateSettings").hidden, false);
   assert.equal(harness.element("androidUpdateDownloadRow").hidden, false);
   assert.equal(harness.element("androidUpdateVersion").textContent, "当前版本 v2.09（110）");
@@ -109,6 +110,7 @@ test("新版：首页出现提示，去下载用系统浏览器打开下载站",
   assert.deepEqual(harness.openedUrls, [DOWNLOAD_URL]);
   assert.equal(harness.element("androidUpdateBanner").hidden, true);
   assert.equal(harness.element("settingsUpdateDot").hidden, false);
+  assert.equal(harness.element("appUpdateEntryDot").hidden, false);
 
   // 提醒状态单独保存，不写入账本的 jizhangben_ 前缀键。
   assert.deepEqual(
@@ -129,6 +131,7 @@ test("同版本：不提示、不显示红点，手动检查显示已是最新",
 
   assert.equal(harness.element("androidUpdateBanner").hidden, true);
   assert.equal(harness.element("settingsUpdateDot").hidden, true);
+  assert.equal(harness.element("appUpdateEntryDot").hidden, true);
   assert.equal(harness.element("androidUpdateDownloadRow").hidden, true);
   assert.equal(harness.element("androidUpdateStatus").textContent, "已是最新版本");
 
@@ -137,6 +140,29 @@ test("同版本：不提示、不显示红点，手动检查显示已是最新",
   assert.equal(harness.element("androidUpdateStatus").textContent, "已是最新版本");
   assert.equal(harness.element("androidUpdateBanner").hidden, true);
   assert.equal(harness.element("androidUpdateDownloadRow").hidden, true);
+});
+
+test("返回前台重新检查，同时点亮或清除两个更新红点", async () => {
+  let installed = 110;
+  let published = 110;
+  const harness = createHarness({
+    bridge: { getVersionInfo: () => JSON.stringify({ versionCode: installed }) },
+    fetch: () => jsonResponse({ versionCode: published })
+  });
+  harness.run(`
+    document.addEventListener = (name, callback) => { document[name] = callback; };
+    document.visibilityState = "visible";
+    startAndroidUpdateCheck();
+  `);
+  await harness.flush();
+  published = 111;
+  harness.run("document.visibilitychange()");
+  await harness.flush();
+  for (const id of ["settingsUpdateDot", "appUpdateEntryDot"]) assert.equal(harness.element(id).hidden, false);
+  installed = 111;
+  harness.run("document.visibilitychange()");
+  await harness.flush();
+  for (const id of ["settingsUpdateDot", "appUpdateEntryDot"]) assert.equal(harness.element(id).hidden, true);
 });
 
 test("远端版本更低时不提示", async () => {
@@ -248,7 +274,8 @@ test("首页提示与设置入口已接入页面、样式和启动脚本", () =>
     "androidUpdateDownloadRow",
     "androidUpdateLatest",
     "androidUpdateSettingsDownloadBtn",
-    "settingsUpdateDot"
+    "settingsUpdateDot",
+    "appUpdateEntryDot"
   ].forEach(id => assert.match(html, new RegExp(`id="${id}"`), id));
 
   // 默认隐藏：iPhone PWA 和未检查出更新时不显示。

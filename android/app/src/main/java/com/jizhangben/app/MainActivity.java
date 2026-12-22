@@ -5,13 +5,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.view.Window;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
@@ -21,6 +27,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends BridgeActivity {
+    private Boolean darkAppearance;
+
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -29,6 +37,7 @@ public class MainActivity extends BridgeActivity {
             webView.addJavascriptInterface(new BackupBridge(this), "JizhangbenNative");
             webView.addJavascriptInterface(new LedgerStore(this), "JizhangbenStorage");
             webView.addJavascriptInterface(new UpdateBridge(this), "JizhangbenUpdate");
+            webView.addJavascriptInterface(new AppearanceBridge(this), "JizhangbenAppearance");
         }
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -36,6 +45,57 @@ public class MainActivity extends BridgeActivity {
                 handleNativeBack();
             }
         });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Capacitor SystemBars restores its own window colors during this callback.
+        restoreAppearance();
+        getWindow().getDecorView().requestApplyInsets();
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        restoreAppearance();
+    }
+
+    private void restoreAppearance() {
+        if (darkAppearance == null) return;
+
+        boolean dark = darkAppearance;
+        int background = dark ? Color.rgb(20, 20, 20) : Color.rgb(247, 245, 241);
+        Window window = getWindow();
+        window.setBackgroundDrawable(new ColorDrawable(background));
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView != null) webView.setBackgroundColor(background);
+
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
+        bars.setAppearanceLightStatusBars(!dark);
+        bars.setAppearanceLightNavigationBars(!dark);
+        if (Build.VERSION.SDK_INT >= 35) {
+            window.setNavigationBarContrastEnforced(false);
+        } else {
+            window.setStatusBarColor(background);
+            window.setNavigationBarColor(background);
+        }
+    }
+
+    private static final class AppearanceBridge {
+        private final MainActivity activity;
+
+        AppearanceBridge(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        @JavascriptInterface
+        public void apply(boolean dark) {
+            activity.runOnUiThread(() -> {
+                activity.darkAppearance = dark;
+                activity.restoreAppearance();
+            });
+        }
     }
 
     private void handleNativeBack() {

@@ -67,6 +67,11 @@ function defaultRecordAccountId() {
   return preferred ? preferred.id : (accounts[0] ? accounts[0].id : "");
 }
 
+function clearRefundLinkDateFilter() {
+  const date = document.getElementById("refundLinkDate");
+  if (date) date.value = "";
+}
+
 // 类型切换时只给“支出”提供常用默认值；其它类型要求用户自行选择。
 // 编辑旧账目不套用新建表单默认值，避免改类型时覆盖原有选择。
 function selectRecordType(type) {
@@ -78,6 +83,12 @@ function selectRecordType(type) {
   if (previousType === "借贷" && nextType !== "借贷") uiState.selectedLoanMode = null;
   if (nextType === "代付") uiState.selectedCategory = null;
   if (previousType === "代付" && nextType !== "代付") uiState.selectedPayMode = null;
+  if (previousType === "退款" && nextType !== "退款") {
+    uiState.selectedRefundMode = null;
+    clearRefundLinkDateFilter();
+    const link = document.getElementById("refundLinkSel");
+    if (link) link.value = "";
+  }
   if (nextType === "报销") uiState.selectedCategory = null;
   if (nextType === "退款") uiState.selectedCategory = null;
   if (nextType === "转账") {
@@ -149,6 +160,7 @@ function resetForm() {
   uiState.selectedDepositDir = null;
   uiState.selectedLoanMode = null;
   uiState.selectedPayMode = null;
+  uiState.selectedRefundMode = null;
   uiState.selectedTransferMode = null;
   uiState.balanceTargetAccountId = null;
   uiState.balanceTargetRecordId = null;
@@ -187,6 +199,7 @@ function resetForm() {
   if (reimbursementLinkSelect) reimbursementLinkSelect.value = "";
   const refundLinkSelect = document.getElementById("refundLinkSel");
   if (refundLinkSelect) refundLinkSelect.value = "";
+  clearRefundLinkDateFilter();
   document.getElementById("saveBtn").textContent = "保存这笔账";
   document.getElementById("cancelBtn").style.display = "none";
   document.getElementById("formMsg").textContent = "";
@@ -323,7 +336,8 @@ function recordFingerprint(record) {
     transferParty: record.transferParty || null,
     reimbursementParty: record.reimbursementParty || null,
     reimbursementLinkId: record.reimbursementLinkId || null,
-    refundLinkId: record.refundLinkId || null
+    refundLinkId: record.refundLinkId || null,
+    refundMode: record.refundMode || null
   };
 }
 
@@ -348,7 +362,8 @@ function localRecordMatchesFingerprint(record, fingerprint) {
     (record.payLinkId || null) === fingerprint.payLinkId &&
     (record.reimbursementParty || null) === fingerprint.reimbursementParty &&
     (record.reimbursementLinkId || null) === fingerprint.reimbursementLinkId &&
-    (record.refundLinkId || null) === fingerprint.refundLinkId;
+    (record.refundLinkId || null) === fingerprint.refundLinkId &&
+    (record.refundMode || null) === (fingerprint.refundMode || null);
 }
 
 function findLocalRecordByFingerprint(fingerprint) {
@@ -382,6 +397,8 @@ function applyRecordDraft(target, draft) {
   target.reimbursementParty = draft.reimbursementParty;
   target.reimbursementLinkId = draft.reimbursementLinkId;
   target.refundLinkId = draft.refundLinkId;
+  if (draft.refundMode === "out") target.refundMode = "out";
+  else delete target.refundMode;
 }
 
 function saveEditedRecordLocally(draft, originalFingerprint, message) {
@@ -663,6 +680,7 @@ async function handleSave() {
   const reimbursementParty = (uiState.selectedType === "报销") ? document.getElementById("reimbursementParty").value.trim() : null;
   const reimbursementLinkId = (uiState.selectedType === "报销") ? (document.getElementById("reimbursementLinkSel").value || null) : null;
   const refundLinkId = (uiState.selectedType === "退款") ? (document.getElementById("refundLinkSel").value || null) : null;
+  const outgoingRefund = uiState.selectedType === "退款" && uiState.selectedRefundMode === "out";
 
   if (!uiState.selectedType) { showRecordFieldError("请先选择一个类型", "typeChips"); return; }
   if (!["余额", "转账", "借贷", "代付", "退款"].includes(uiState.selectedType) && !uiState.selectedCategory) { showRecordFieldError("请先选择一个类别", "categoryChips"); return; }
@@ -729,9 +747,17 @@ async function handleSave() {
     if (!original || reimbursementOutstandingFor(original, dataState.records, uiState.editingRecordId) <= 0) { showRecordFieldError("原支出已经没有可报销金额", "reimbursementLinkPickerBtn"); return; }
   }
   if (uiState.selectedType === "退款") {
-    if (!refundLinkId) { showRecordFieldError("请关联原支出", "refundLinkPickerBtn"); return; }
+    const originalLabel = outgoingRefund ? "原收入" : "原支出";
+    if (!refundLinkId) { showRecordFieldError("请关联" + originalLabel, "refundLinkPickerBtn"); return; }
     const original = dataState.records.find(record => String(record.id) === String(refundLinkId));
-    if (!original || refundOutstandingFor(original, dataState.records, uiState.editingRecordId) <= 0) { showRecordFieldError("原支出已经没有可退款金额", "refundLinkPickerBtn"); return; }
+    const editing = dataState.records.find(record => String(record.id) === String(uiState.editingRecordId));
+    const sameOutgoingLink = outgoingRefund && editing?.type === "退款" && editing.refundMode === "out" &&
+      String(editing.refundLinkId) === refundLinkId;
+    if (!refundOriginalAmount(original, outgoingRefund) ||
+        (!sameOutgoingLink && refundOutstandingFor(original, dataState.records, uiState.editingRecordId, outgoingRefund) <= 0)) {
+      showRecordFieldError(originalLabel + "已经没有可退款金额", "refundLinkPickerBtn");
+      return;
+    }
   }
 
   const wasEdit = uiState.editingRecordId !== null;
@@ -778,6 +804,7 @@ async function handleSave() {
     reimbursementParty: reimbursementParty,
     reimbursementLinkId: reimbursementLinkId,
     refundLinkId: refundLinkId,
+    ...(outgoingRefund ? { refundMode: "out" } : {}),
   };
   const fallbackRecord = Object.assign({}, localRecord, {
     accountName: accountName,
@@ -951,6 +978,7 @@ function startEdit(id, options = {}) {
   uiState.selectedDepositDir = r.depositDir || null;
   uiState.selectedLoanMode = r.loanMode || null;
   uiState.selectedPayMode = r.payMode || null;
+  uiState.selectedRefundMode = r.refundMode === "out" ? "out" : null;
   uiState.selectedTransferMode = r.transferMode || (r.type === "转账" ? "账户间转账" : null);
   const amount = String(amountOf(r));
   document.getElementById("amount").value = amount;
@@ -986,6 +1014,8 @@ function startEdit(id, options = {}) {
   if (reimbursementPartyInput) reimbursementPartyInput.value = r.reimbursementParty || "";
   if (reimbursementLinkSelect) reimbursementLinkSelect.value = r.reimbursementLinkId || "";
   const refundLinkSelect = document.getElementById("refundLinkSel");
+  clearRefundLinkDateFilter();
+  if (r.type === "退款" && typeof renderRefundLinkOptions === "function") renderRefundLinkOptions();
   if (refundLinkSelect) refundLinkSelect.value = r.refundLinkId || "";
   updateFormFields();
   document.getElementById("depositLinkSel").value = r.depositLinkId || "";

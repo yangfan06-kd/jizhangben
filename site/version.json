@@ -1,7 +1,7 @@
 {
-    "versionCode":  114,
-    "versionName":  "2.13",
-    "notes":  "记账时间改为默认当前时间 + 应用内滚轮选择；日期和时间并排显示，其他交互不变。",
-    "publishedAt":  "2026-11-20T15:18:51Z",
-    "apk":  "download/jizhangben-v2.13.apk"
+    "versionCode":  133,
+    "versionName":  "2.27",
+    "notes":  "流水按时间排序：同一天内按时间从早到晚，其他交互不变。",
+    "publishedAt":  "2026-12-22T15:41:13Z",
+    "apk":  "download/jizhangben-v2.27.apk"
 }

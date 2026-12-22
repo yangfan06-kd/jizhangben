@@ -4,7 +4,7 @@
 
 ## 开始前
 
-- 固定 HTTPS **测试网址**：[Cloudflare 验收入口](https://jizhangben-iphone-test-2026.pages.dev/)。用户已授权改用免费来源；旧 Sites 与 Netlify 保留，数据不会自动迁移。电脑的 127.0.0.1 地址不能发给手机使用。入口与线上证据见 `PWA_CLOUDFLARE_TEST_ENTRY.md`。
+- 固定 HTTPS **测试网址**：[Cloudflare 验收入口](https://jizhangben-iphone-test-2026.pages.dev/)。用户已授权改用免费来源；旧 Sites 保留，Netlify 站点与账号已于 2026-11-23 删除，数据不会自动迁移。电脑的 127.0.0.1 地址不能发给手机使用。入口与线上证据见 `PWA_CLOUDFLARE_TEST_ENTRY.md`。
 - 告知设备主人：仅用虚构账目测试，不导入家人正式账本、不填写真实密码或银行卡号。
 - 记录设备型号：____；iOS 版本：____；Safari/桌面入口：____；网址：____；程序版本：____；日期：____。
 - 不更换测试网址的域名、协议或路径；若必须更换，先导出并验证备份。

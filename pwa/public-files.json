@@ -2,6 +2,7 @@
   "extraSourceFiles": {
     "pwa/preview.css": "pwa-preview.css",
     "pwa/install.html": "install.html",
+    "js/update-check.js": "js/update-check.js",
     "pwa/icons/app-192.png": "icons/app-192.png",
     "pwa/icons/app-512.png": "icons/app-512.png",
     "pwa/icons/apple-touch-icon.png": "icons/apple-touch-icon.png"

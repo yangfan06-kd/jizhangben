@@ -23,7 +23,7 @@ test('PWA build isolates public files, preserves source, supports subpaths and k
   fs.writeFileSync(path.join(root, 'pwa/storage-lab/index.html'), '独立实验页禁止发布');
   const source = fs.readFileSync(path.join(root, 'index.html'));
   const { output, fileCount } = build({ root });
-  assert.equal(fileCount, 46);
+  assert.equal(fileCount, 47);
   assert.deepEqual(fs.readFileSync(path.join(root, 'index.html')), source);
   assert.equal(fs.existsSync(path.join(output, 'backups')), false);
   assert.equal(fs.existsSync(path.join(output, '.env')), false);
@@ -55,7 +55,7 @@ test('PWA build isolates public files, preserves source, supports subpaths and k
   fs.copyFileSync(path.join(sourceRoot, 'pwa/sw-template.js'), path.join(root, 'pwa/sw-template.js'));
   const ordinaryHtml = fs.readFileSync(path.join(output, 'index.html'));
   const candidate = build({ root, storagePreview: true });
-  assert.equal(candidate.fileCount, 53);
+  assert.equal(candidate.fileCount, 54);
   assert.notEqual(candidate.output, output);
   assert.deepEqual(fs.readFileSync(path.join(output, 'index.html')), ordinaryHtml);
   const candidateHtml = fs.readFileSync(path.join(candidate.output, 'index.html'), 'utf8');

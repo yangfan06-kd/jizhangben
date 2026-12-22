@@ -48,11 +48,64 @@ function renderChartTypeChips() {
   });
 }
 
-function renderChart() {
+const reportExclusionsByBook = new Map();
+
+function renderReportExclusions(bookId, categories, sides, exclusions, keepOptions) {
+  const panel = document.getElementById("reportExclusions");
+  if (!panel) return;
+  const options = document.getElementById("reportExclusionOptions");
+  const toggle = document.getElementById("reportExclusionToggle");
+  const count = exclusions.expense.size + exclusions.income.size;
+  const restore = document.getElementById("reportRestoreAll");
+  document.getElementById("reportExclusionCount").textContent = count ? `（${count} 项）` : "";
+  restore.hidden = count === 0;
+  restore.onclick = () => {
+    reportExclusionsByBook.delete(bookId);
+    renderChart();
+    toggle.focus();
+  };
+  panel.hidden = !categories.length && count === 0;
+  if (keepOptions || panel.hidden) return;
+
+  options.replaceChildren();
+  for (const side of sides) {
+    const excluded = exclusions[side];
+    const names = new Set(categories.filter(item => item[side + "Cents"]).map(item => item.category));
+    for (const name of excluded) names.add(name);
+    for (const name of names) {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = excluded.has(name);
+      checkbox.onchange = () => {
+        if (checkbox.checked) excluded.add(name);
+        else excluded.delete(name);
+        reportExclusionsByBook.set(bookId, exclusions);
+        renderChart({ keepExclusionOptions: true });
+      };
+      const caption = sides.length === 1 ? name : `${side === "expense" ? "支出" : "收入"} · ${name}`;
+      label.append(checkbox, caption);
+      options.appendChild(label);
+    }
+  }
+  if (!options.childElementCount) options.textContent = "当前视图没有可选类别";
+}
+
+function renderChart({ keepExclusionOptions = false } = {}) {
   const box = document.getElementById("chartBox");
   if (!box) return;
   const records = reportRecords();
   const summary = aggregateReportCategories(records);
+  const bookId = String(dataState.currentBookId);
+  const exclusions = reportExclusionsByBook.get(bookId) || { income: new Set(), expense: new Set() };
+  const sides = uiState.chartKind === "combined" ? ["expense", "income"] : [uiState.chartKind];
+  const eligible = summary.categories.filter(item => sides.some(side => item[side + "Cents"]));
+  renderReportExclusions(bookId, eligible, sides, exclusions, keepExclusionOptions);
+  const categories = eligible.map(item => ({
+    ...item,
+    incomeCents: exclusions.income.has(item.category) ? 0 : item.incomeCents,
+    expenseCents: exclusions.expense.has(item.category) ? 0 : item.expenseCents
+  })).filter(item => sides.some(side => item[side + "Cents"]));
   const scope = document.getElementById("overviewChartScope");
   if (scope) {
     const book = dataState.books.find(item => String(item.id) === String(dataState.currentBookId));
@@ -63,13 +116,18 @@ function renderChart() {
   if (totals) totals.innerHTML = '<div><span>期间支出</span><strong class="expense">' + reportMoney(summary.expenseCents / 100) + '</strong></div>' +
     '<div><span>期间收入</span><strong class="income">' + reportMoney(summary.incomeCents / 100) + '</strong></div>';
 
+  if (!categories.length && eligible.length) {
+    box.innerHTML = '<div class="empty small">当前类别已全部排除，可恢复后重新查看</div>';
+    return;
+  }
+
   if (uiState.chartKind === "combined") {
-    const incomeMap = {}, expenseMap = {};
-    summary.categories.forEach(item => {
+    const incomeMap = Object.create(null), expenseMap = Object.create(null);
+    categories.forEach(item => {
       if (item.incomeCents) incomeMap[item.category] = item.incomeCents / 100;
       if (item.expenseCents) expenseMap[item.category] = item.expenseCents / 100;
     });
-    const cats = summary.categories.slice().sort((a, b) =>
+    const cats = categories.sort((a, b) =>
       Math.abs(b.incomeCents) + Math.abs(b.expenseCents) - Math.abs(a.incomeCents) - Math.abs(a.expenseCents)
     ).map(item => item.category);
     if (!cats.length) {
@@ -81,8 +139,8 @@ function renderChart() {
     return;
   }
   const income = uiState.chartKind === "income";
-  const entries = summary.categories.map(item => [item.category, (income ? item.incomeCents : item.expenseCents) / 100])
-    .filter(([, amount]) => amount !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const entries = categories.map(item => [item.category, (income ? item.incomeCents : item.expenseCents) / 100])
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   if (!entries.length) {
     box.innerHTML = '<div class="empty small">这个时期还没有' + (income ? '收入' : '支出') + '</div>';
     return;

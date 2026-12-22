@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>记账本</title>
+<title>简簿</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -11,7 +11,7 @@
 <div class="app">
 
   <header>
-    <h1>记账本</h1>
+    <h1>简簿</h1>
     <div class="subtitle">记下每一笔，清楚每一分</div>
     <div class="book-bar">
       <div class="compact-picker book-picker">
@@ -33,10 +33,10 @@
 
   <form id="authPanel" class="card auth-panel" hidden>
     <div class="auth-panel-head">
-      <h2 id="authTitle">登录记账本</h2>
+      <h2 id="authTitle">登录简簿</h2>
       <button id="authCloseBtn" class="mini-btn" type="button">关闭</button>
     </div>
-    <p id="authEntryHint" class="auth-entry-hint" hidden>请先登录或注册，完成后才能进入你的记账本。</p>
+    <p id="authEntryHint" class="auth-entry-hint" hidden>请先登录或注册，完成后才能进入你的简簿。</p>
     <div class="auth-tabs">
       <button id="authLoginTab" class="tab active" type="button">登录</button>
       <button id="authRegisterTab" class="tab" type="button">注册</button>
@@ -134,10 +134,43 @@
   <!-- 账本管理 -->
   <section class="card settings-panel" id="panelBook" style="display:none;">
     <div class="page-head">
-      <button id="bookBackBtn" class="page-back" type="button"><span aria-hidden="true">‹</span><span>返回首页</span></button>
-      <h2>设置</h2>
+      <button id="bookBackBtn" class="page-back" type="button"><span aria-hidden="true">‹</span><span id="settingsBackLabel">返回首页</span></button>
+      <h2 id="settingsTitle" tabindex="-1">设置</h2>
       <span class="page-head-spacer" aria-hidden="true"></span>
     </div>
+    <div id="settingsMenu">
+      <div class="settings-appearance-row">
+        <span id="settingsAppearanceLabel">外观</span>
+        <div class="appearance-choice" role="group" aria-labelledby="settingsAppearanceLabel">
+          <button type="button" data-appearance="light" aria-pressed="true">浅色</button>
+          <button type="button" data-appearance="dark" aria-pressed="false">深色</button>
+        </div>
+      </div>
+      <h3 class="settings-section-title">通用</h3>
+      <div class="settings-menu-group">
+        <button class="settings-module-entry" type="button" data-open-settings="books"><span>账本管理</span><span aria-hidden="true">›</span></button>
+        <button class="settings-module-entry" type="button" data-open-settings="security"><span>本机应用密码</span><span aria-hidden="true">›</span></button>
+      </div>
+      <h3 class="settings-section-title">数据与应用</h3>
+      <div class="settings-menu-group">
+        <button class="settings-module-entry" type="button" data-open-settings="backup"><span>备份与导入</span><span aria-hidden="true">›</span></button>
+        <button class="settings-module-entry" type="button" data-open-settings="updates"><span>应用与更新<span id="appUpdateEntryDot" class="tab-update-dot" hidden><span class="sr-only">，有新版可更新</span></span></span><span aria-hidden="true">›</span></button>
+        <button class="settings-module-entry" type="button" data-open-settings="feedback"><span>帮助与反馈</span><span aria-hidden="true">›</span></button>
+      </div>
+    </div>
+    <section data-settings-module="feedback" data-title="帮助与反馈" hidden>
+      <form id="settingsFeedbackForm" class="settings-feedback-form" data-recipient="15627699106@163.com">
+        <label for="settingsFeedbackMessage">反馈内容</label>
+        <textarea id="settingsFeedbackMessage" name="message" rows="5" required maxlength="1500" placeholder="说说你遇到的问题，或希望改进的地方"></textarea>
+        <p class="feedback-email-note">打开邮件后可添加截图。分享前请遮挡金额和账户名。</p>
+        <div class="feedback-actions">
+          <button class="btn-primary" type="submit">打开邮件草稿</button>
+          <button id="settingsFeedbackCopy" class="btn-ghost" type="button">复制反馈</button>
+        </div>
+        <p id="settingsFeedbackStatus" role="status"></p>
+      </form>
+    </section>
+    <div data-settings-module="books" data-title="账本管理" hidden>
     <h3 class="settings-section-title">账本</h3>
     <div id="bookList"></div>
 
@@ -158,6 +191,8 @@
       <div id="bookMsg" class="acc-msg" role="status" aria-live="polite"></div>
     </div>
 
+    </div>
+    <div data-settings-module="backup" data-title="备份与导入" hidden>
     <div class="settings-section">
       <h3 class="settings-section-title">数据备份</h3>
       <div class="backup-desc">备份包含所有账本、流水、账户和类别设置。手机导出后保存在「下载」目录；导入备份会替换当前所有账本，请选择需要恢复的文件。</div>
@@ -199,6 +234,8 @@
       </div>
     </div>
 
+    </div>
+    <div id="settingsUpdates" data-settings-module="updates" data-title="应用与更新" hidden>
     <!-- 检查更新：仅安卓原生壳显示；iPhone PWA 保持隐藏，也不发检查请求。 -->
     <div id="androidUpdateSettings" class="settings-section android-update-settings" hidden>
       <h3 class="settings-section-title">检查更新</h3>
@@ -217,6 +254,8 @@
       <p class="backup-desc android-update-hint">点「去下载」会用手机浏览器打开 https://jizhangben-download.pages.dev/ ，下载 APK 后按系统提示覆盖安装即可。</p>
     </div>
 
+    </div>
+    <div data-settings-module="security" data-title="本机应用密码" hidden>
     <details class="device-lock-settings" aria-labelledby="deviceLockTitle">
       <summary class="device-lock-toggle"><h3 id="deviceLockTitle">本机应用密码</h3><svg class="settings-disclosure-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <p class="backup-desc">可选设置六位数字密码。修改时需要输入当前密码；忘记密码可在打开页面答对任一找回问题后重设。可随时取消本机密码。密码和答案不会进入账本备份，此功能用于遮挡应用入口，不会加密账本数据。</p>
@@ -239,13 +278,13 @@
       <button id="deviceLockForgetBtn" class="btn-ghost" type="button" hidden>取消此手机免输密码</button>
       <div id="deviceLockSettingsMsg" class="form-msg" role="status" aria-live="polite"></div>
     </details>
+    </div>
   </section>
 
   <!-- 基金：总览、创建和赎回分别占一个轻量页面。 -->
   <section class="card investment-panel" id="panelInvestment" style="display:none;">
     <div class="fund-view" id="fundHome">
       <div class="page-head"><button class="page-back page-back-home" type="button"><span aria-hidden="true">‹</span><span>基金</span></button></div>
-      <p class="fund-intro">查看每只基金的投入与取出，在专属页面完成记账。</p>
       <div id="fundSummary" class="fund-summary"></div>
       <div class="fund-entry-grid">
         <button class="fund-entry" type="button" data-fund-open="recurring"><strong>基金定投</strong><span>按交易日自动记录</span><b aria-hidden="true">›</b></button>
@@ -256,7 +295,24 @@
       <h3 class="fund-section-title">我的基金账户</h3>
       <div id="fundProjectList"></div>
       <p id="fundEmpty" class="fund-empty">还没有基金账户，可从上方选择一种方式开始。</p>
+      <button class="fund-archive-entry" type="button" data-fund-action="open-archive">
+        <strong>基金归档</strong><span id="fundArchiveCount"></span><span aria-hidden="true">›</span>
+      </button>
+      <div id="fundHomeMsg" class="form-msg" role="status" aria-live="polite"></div>
       <p class="fund-footnote">这里只记录本机账目，不会向支付宝、微信或基金公司发起真实交易；具体成交日以代销或直销平台为准。</p>
+    </div>
+
+    <div class="fund-view" id="fundArchivePage" hidden>
+      <div class="page-head"><button class="page-back" type="button" data-fund-back="home"><span aria-hidden="true">‹</span><span>基金归档</span></button></div>
+      <div id="fundArchiveTotal" class="fund-archive-total"></div>
+      <div id="fundArchiveList" class="fund-archive-list"></div>
+      <p id="fundArchiveEmpty" class="fund-empty" hidden>暂无归档基金</p>
+      <div id="fundArchiveMsg" class="form-msg" role="status" aria-live="polite"></div>
+      <dialog id="fundArchiveActions" class="fund-archive-actions" aria-labelledby="fundArchiveActionTitle">
+        <h3 id="fundArchiveActionTitle"></h3>
+        <button type="button" class="fund-action-button" data-fund-action="restore-archive">移出归档</button>
+        <button type="button" class="fund-action-button" data-fund-action="cancel-archive">取消</button>
+      </dialog>
     </div>
 
     <div class="fund-view" id="fundFormPage" hidden>
@@ -497,13 +553,24 @@
     </div>
 
     <div class="field special-refund-field" id="refundLinkField" style="display:none;">
-      <div class="field-label">关联原支出</div>
+      <div id="refundModeSwitch" role="group" aria-label="退款方向">
+        <button type="button" class="chip" data-refund-mode="in" aria-pressed="true">收到退款</button>
+        <button type="button" class="chip" data-refund-mode="out" aria-pressed="false">主动退回</button>
+      </div>
+      <div id="refundLinkLabel" class="field-label">关联原支出</div>
       <div class="compact-picker special-expense-picker" id="refundPicker">
-        <button id="refundLinkPickerBtn" class="compact-picker-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">请选择原支出<span aria-hidden="true">⌄</span></button>
-        <div id="refundLinkPickerMenu" class="compact-picker-menu" role="listbox" aria-label="选择原支出" hidden></div>
+        <button id="refundLinkPickerBtn" class="compact-picker-trigger" type="button" aria-controls="refundLinkPickerMenu" aria-expanded="false" aria-describedby="refundHint">请选择原支出<span aria-hidden="true">⌄</span></button>
+        <div id="refundLinkPickerMenu" class="compact-picker-menu" hidden>
+          <div class="refund-link-filter">
+            <label for="refundLinkDate">按日期查找</label>
+            <input id="refundLinkDate" type="date" aria-label="按日期查找">
+            <button id="refundLinkDateClear" type="button" disabled>清除</button>
+          </div>
+          <div id="refundLinkOptions" role="listbox" aria-label="选择原支出"></div>
+        </div>
         <select id="refundLinkSel" class="sr-only" tabindex="-1" aria-hidden="true"><option value="">请选择原支出</option></select>
       </div>
-      <div class="backup-desc">退款会先抵减原支出，超过原支出的部分再计为收入。</div>
+      <div id="refundHint" class="backup-desc">退款会先抵减原支出，超过原支出的部分再计为收入。</div>
     </div>
 
     <div class="record-supporting-fields">
@@ -517,8 +584,8 @@
       </div>
 
       <div class="field" id="depositDirField" style="display:none;">
-        <div class="field-label">押金方向</div>
-        <div class="chips" id="depositDirChips"></div>
+        <div class="field-label" id="depositDirLabel">押金方向</div>
+        <div class="chips" id="depositDirChips" role="group" aria-labelledby="depositDirLabel"></div>
       </div>
 
       <div class="field" id="depositTargetField" style="display:none;">
@@ -794,10 +861,21 @@
           </div>
           <label id="reportMonthField" class="field"><span class="field-label">选择月份</span><input id="reportMonthInput" type="month"></label>
           <label id="reportYearField" class="field" hidden><span class="field-label">选择年份</span><input id="reportYearInput" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="例如：2026"></label>
+        </div>
+        <div class="report-period-toolbar">
           <div class="report-period-actions">
             <button id="reportPrevBtn" type="button" aria-label="上一月份">‹</button>
             <button id="reportThisMonthBtn" type="button">本月</button>
             <button id="reportNextBtn" type="button" aria-label="下一月份">›</button>
+          </div>
+          <div id="reportExclusions" class="compact-picker report-exclusions" hidden>
+            <button id="reportExclusionToggle" class="compact-picker-trigger" type="button" aria-expanded="false" aria-controls="reportExclusionMenu">
+              <span>不计占比<span id="reportExclusionCount" role="status"></span></span><span class="compact-picker-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div id="reportExclusionMenu" class="compact-picker-menu" hidden>
+              <div id="reportExclusionOptions" class="report-exclusion-options" role="group" aria-label="不计占比类别"></div>
+              <button id="reportRestoreAll" type="button" hidden>恢复全部</button>
+            </div>
           </div>
         </div>
         <div id="reportRangeFields" class="report-range-fields" hidden>
@@ -891,7 +969,7 @@
   <nav class="tabs bottom-nav" aria-label="主导航">
     <button class="tab" data-tab="detail"><span class="tab-icon" data-icon="detail" aria-hidden="true"></span><span>流水</span></button>
     <button class="tab bottom-record-tab" data-tab="record"><span class="tab-icon bottom-plus-icon" aria-hidden="true">＋</span><span>记一笔</span></button>
-    <button id="bookManageBtn" class="tab" data-tab="book"><span class="tab-icon" data-icon="book" aria-hidden="true"></span><span>设置<span id="settingsUpdateDot" class="tab-update-dot" aria-hidden="true" hidden></span></span></button>
+    <button id="bookManageBtn" class="tab" data-tab="book"><span class="tab-icon" data-icon="book" aria-hidden="true"></span><span class="settings-tab-label">设置<span id="settingsUpdateDot" class="tab-update-dot" hidden><span class="sr-only">，有新版可更新</span></span></span></button>
   </nav>
 
   </main>
@@ -921,12 +999,12 @@
 
 <section id="appLockOverlay" class="app-lock-overlay" hidden aria-label="应用密码验证">
   <div class="app-lock-card">
-    <h1>记账本</h1>
+    <h1>简簿</h1>
     <p id="appLockIntro">请输入六位数字密码</p>
     <div id="appLockPinPane">
       <input id="appLockPinInput" class="app-lock-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="六位数字密码" placeholder="六位数字密码">
       <label class="app-lock-remember"><input id="appLockRemember" type="checkbox"> 记住此手机，下次免输密码</label>
-      <button id="appLockUnlockBtn" class="btn-primary" type="button">进入记账本</button>
+      <button id="appLockUnlockBtn" class="btn-primary" type="button">进入简簿</button>
       <button id="appLockRecoverBtn" class="btn-ghost" type="button">忘记密码</button>
     </div>
     <form id="appLockRecoveryPane" hidden>

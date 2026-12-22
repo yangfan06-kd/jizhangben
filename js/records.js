@@ -63,6 +63,7 @@ function isIncome(r) {
 
 function isExpense(r) {
   if (r.type === "支出") return true;
+  if (r.type === "退款" && r.refundMode === "out") return refundEffect(r).expense > 0;
   if (r.type === "基金结算") return r.fundResult === "expense";
   if (r.type === "借贷") return false;
   if (r.type === "代付") return r.payMode === "转为支出";
@@ -132,6 +133,7 @@ function amountText(r) {
   }
   if (r.type === "退款") {
     const effect = refundEffect(r);
+    if (r.refundMode === "out") return { text: "−¥" + n, cls: effect.expense > 0 ? "expense" : "neutral" };
     return { text: "+¥" + n, cls: effect.income > 0 ? "income" : "neutral" };
   }
   if (r.type === "押金") {
@@ -177,7 +179,8 @@ function flowDir(r) {
     const d = depositInfo(r.depositDir);
     return (d && d.flow === "in") ? "in" : "out";
   }
-  if (type === "收入" || type === "报销" || type === "退款") return "in";
+  if (type === "退款") return r.refundMode === "out" ? "out" : "in";
+  if (type === "收入" || type === "报销") return "in";
   if (type === "支出" || type === "代付") return "out";
   if (type === "转账") return r.transferMode === "转账他人" ? "out" : "transfer";
   const ct = customTypeInfo(type);
@@ -329,12 +332,20 @@ function reimbursementOutstandingFor(original, records = dataState.records, excl
   return remaining / 100;
 }
 
-function refundEntriesFor(original, records) {
+function refundOriginalAmount(original, outgoing) {
+  if (!original) return 0;
+  if (outgoing) return original.type === "收入" ? Math.max(0, toCents(amountOf(original))) : 0;
+  if (original.type !== "支出" && !(original.type === "代付" && original.payMode === "转为支出")) return 0;
+  return Math.max(0, toCents(amountOf(original)));
+}
+
+function refundEntriesFor(original, records, outgoing = false) {
   const indexed = calculationLinkedEntries(records, "退款", String(original && original.id || ""));
-  if (indexed) return [...indexed].sort((a, b) => String(a.record.date || "").localeCompare(String(b.record.date || "")) || a.index - b.index);
+  if (indexed) return indexed.filter(item => (item.record.refundMode === "out") === outgoing)
+    .sort((a, b) => String(a.record.date || "").localeCompare(String(b.record.date || "")) || a.index - b.index);
   return (Array.isArray(records) ? records : [])
     .map((record, index) => ({ record, index }))
-    .filter(item => item.record.type === "退款" &&
+    .filter(item => item.record.type === "退款" && (item.record.refundMode === "out") === outgoing &&
       String(item.record.refundLinkId || "") === String(original && original.id || ""))
     .sort((a, b) => String(a.record.date || "").localeCompare(String(b.record.date || "")) || a.index - b.index);
 }
@@ -342,12 +353,14 @@ function refundEntriesFor(original, records) {
 function refundEffect(record, records = dataState.records) {
   if (!record || record.type !== "退款") return { income: 0, expense: 0, applied: 0, excess: 0 };
   const original = calculationOriginal(records, record.refundLinkId || "");
+  const outgoing = record.refundMode === "out";
+  const baseCents = refundOriginalAmount(original, outgoing);
+  if (outgoing && !baseCents) return { income: 0, expense: amountOf(record), applied: 0, excess: amountOf(record) };
   if (!original) {
     // 兼容旧版未关联原支出的退款记录：仍按旧版“冲减支出”读取。
     return { income: 0, expense: -amountOf(record), applied: amountOf(record), excess: 0 };
   }
-  const baseCents = Math.max(0, toCents(expenseEffect(original)));
-  const entries = refundEntriesFor(original, records);
+  const entries = refundEntriesFor(original, records, outgoing);
   const currentIndex = entries.findIndex(item => String(item.record.id) === String(record.id));
   const priorEntries = currentIndex < 0 ? [] : entries.slice(0, currentIndex);
   let priorApplied = 0;
@@ -357,20 +370,21 @@ function refundEffect(record, records = dataState.records) {
   const remainingBefore = Math.max(0, baseCents - priorApplied);
   const amountCents = toCents(amountOf(record));
   const appliedCents = Math.min(amountCents, remainingBefore);
+  const excess = (amountCents - appliedCents) / 100;
   return {
-    income: (amountCents - appliedCents) / 100,
-    expense: -appliedCents / 100,
+    income: outgoing ? -appliedCents / 100 : excess,
+    expense: outgoing ? excess : -appliedCents / 100,
     applied: appliedCents / 100,
-    excess: (amountCents - appliedCents) / 100,
+    excess,
     original
   };
 }
 
-function refundOutstandingFor(original, records = dataState.records, excludeId = null) {
+function refundOutstandingFor(original, records = dataState.records, excludeId = null, outgoing = false) {
   if (!original) return 0;
-  const baseCents = Math.max(0, toCents(expenseEffect(original)));
+  const baseCents = refundOriginalAmount(original, outgoing);
   let remaining = baseCents;
-  refundEntriesFor(original, records).forEach(item => {
+  refundEntriesFor(original, records, outgoing).forEach(item => {
     if (excludeId !== null && String(item.record.id) === String(excludeId)) return;
     remaining = Math.max(0, remaining - toCents(amountOf(item.record)));
   });

@@ -19,15 +19,14 @@
   updateSection.className = 'pwa-update-section';
   updateSection.setAttribute('aria-labelledby', 'pwaUpdateTitle');
   updateSection.append(panel);
-  document.querySelector('#panelBook .page-head').after(updateSection);
+  panel.open = true;
+  document.getElementById('settingsUpdates').append(updateSection);
   const status = document.getElementById('pwaOfflineState'), message = document.getElementById('pwaOfflineMessage');
   const updateButton = document.getElementById('pwaOfflineApply');
-  const settingsButton = document.getElementById('bookManageBtn');
+  const updateDots = ['settingsUpdateDot', 'appUpdateEntryDot'].map(id => document.getElementById(id));
   function showUpdateAvailable(available) {
     updateButton.hidden = !available;
-    settingsButton.toggleAttribute('data-pwa-update', available);
-    if (available) settingsButton.setAttribute('aria-label', '设置，有新版可更新');
-    else settingsButton.removeAttribute('aria-label');
+    updateDots.forEach(dot => { if (dot) dot.hidden = !available; });
   }
   function text(summary, detail) { status.textContent = summary; if (detail) message.textContent = detail; }
   function rpc(worker, data) {
@@ -53,7 +52,7 @@
         phase = 'ready'; text(navigator.onLine ? '可离线使用' : '当前离线，可继续记账', '程序离线缓存与账目分开保存。网站数据被清理仍可能丢失账目，请另存备份。');
       } else { phase = 'incomplete'; text('离线资源未完整准备', '请联网后点击检查重试；不要清理网站数据或账本。'); }
       return ready;
-    } catch (_) { ready = false; phase = 'incomplete'; showUpdateAvailable(false); text('暂时无法确认离线状态', '请联网后点击检查重试，当前账本不受此检查影响。'); return false; }
+    } catch (_) { ready = false; phase = 'incomplete'; showUpdateAvailable(!!registration.waiting); text('暂时无法确认离线状态', '请联网后点击检查重试，当前账本不受此检查影响。'); return false; }
   }
   function watch(worker) {
     if (!worker) return;
@@ -66,7 +65,9 @@
   }
   async function check() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) { phase = 'unsupported'; text('当前环境无法准备离线使用', '请使用支持的浏览器与固定的安全网址。账本仍需另存备份。'); return false; }
-    document.getElementById('pwaOfflineCheck').disabled = true;
+    const checkButton = document.getElementById('pwaOfflineCheck');
+    if (checkButton.disabled || applying) return ready;
+    checkButton.disabled = true;
     try {
       if (!registration || (!registration.active && !registration.waiting && !registration.installing)) {
         registration = await navigator.serviceWorker.register(new URL('service-worker.js', document.baseURI), { scope: './', updateViaCache: 'none' });
@@ -82,7 +83,7 @@
       }
       phase = 'preparing'; text('正在准备离线资源…', '资源全部下载并核对后，才会显示可离线使用。请暂时保持联网。'); return false;
     } catch (_) { phase = 'failed'; text('离线准备未完成', '请联网后重试。当前浏览器可能暂不支持离线缓存；不要清理账本数据。'); return false; }
-    finally { document.getElementById('pwaOfflineCheck').disabled = false; }
+    finally { checkButton.disabled = false; }
   }
   const value = id => document.getElementById(id)?.value || '';
   function preserveDraft() {
@@ -140,5 +141,8 @@
     if (applying) location.reload(); else refresh();
   });
   window.addEventListener('online', check); window.addEventListener('offline', refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (registration && document.visibilityState === 'visible' && navigator.onLine) check();
+  });
   window.PwaOffline = Object.freeze({ check, applyUpdate, refresh, get state() { return { ready, phase, version: VERSION, activeVersion, waiting: !!registration?.waiting, applying }; } });
 })();

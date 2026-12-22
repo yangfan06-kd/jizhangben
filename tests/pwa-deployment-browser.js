@@ -24,8 +24,17 @@ async (page) => {
     assert(response.status() === 200 && headers['cache-control'] === 'no-store, no-transform' && headers['x-content-type-options'] === 'nosniff', '入口响应契约不符');
     results.push({ name: '固定副本按要求响应并完成真实 SW 准备', passed: true });
     assert(await target.evaluate(() => document.querySelector('#pwaOfflineStatus').textContent.includes('可离线使用')), '离线状态未准备');
-    const cacheState = await target.evaluate(async () => ({ scope: (await navigator.serviceWorker.getRegistration()).scope, sizes: await Promise.all((await caches.keys()).map(async key => (await (await caches.open(key)).keys()).length)) }));
-    assert(cacheState.scope === base && cacheState.sizes.length === 1 && cacheState.sizes[0] === 53, '缓存边界不符');
+    const cacheState = await target.evaluate(async () => {
+      const scope = (await navigator.serviceWorker.getRegistration()).scope;
+      const info = await (await fetch(new URL('build-info.json', scope))).json();
+      const expected = [...info.files.map(item => item.file), 'build-info.json', '__program_manifest__'].sort();
+      const entries = await Promise.all((await caches.keys()).map(async key => {
+        const requests = await (await caches.open(key)).keys();
+        return requests.map(request => request.url.startsWith(scope) ? request.url.slice(scope.length) : request.url).sort();
+      }));
+      return { scope, entries, expected };
+    });
+    assert(cacheState.scope === base && cacheState.entries.length === 1 && JSON.stringify(cacheState.entries[0]) === JSON.stringify(cacheState.expected), '缓存边界不符');
     results.push({ name: '子路径作用域正确且缓存只含程序资源', passed: true });
     const before = await disk();
     await context.setOffline(true); await target.reload(); await ready();

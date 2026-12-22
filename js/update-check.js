@@ -14,7 +14,6 @@ const androidUpdateState = {
   bannerVisible: false,
   checking: false,
   status: "",
-  lastResult: "",
   eventsBound: false
 };
 
@@ -175,8 +174,10 @@ function renderAndroidUpdateUi() {
     }
   }
 
-  const dot = androidUpdateElement("settingsUpdateDot");
-  if (dot) dot.hidden = !available;
+  for (const id of ["settingsUpdateDot", "appUpdateEntryDot"]) {
+    const dot = androidUpdateElement(id);
+    if (dot) dot.hidden = !available;
+  }
 }
 
 function openAndroidUpdateDownloadPage() {
@@ -255,7 +256,7 @@ function bindAndroidUpdateEvents() {
 function startAndroidUpdateCheck() {
   if (typeof window === "undefined") return;
   const bridge = androidUpdateBridge();
-  if (!bridge) return; // iPhone PWA / 普通浏览器不加载安卓更新检查，也不发任何请求。
+  if (!bridge || androidUpdateState.eventsBound) return;
 
   bindAndroidUpdateEvents();
   androidUpdateState.installed = readAndroidInstalledVersion();
@@ -271,9 +272,11 @@ function startAndroidUpdateCheck() {
   else runCheck();
 
   if (typeof window.addEventListener === "function") {
-    // 打开时正好断网的话，等网络恢复再补一次，不打断当前操作。
-    window.addEventListener("online", () => {
-      if (androidUpdateState.lastResult === "failed") checkAndroidUpdate({ source: "startup" });
+    window.addEventListener("online", runCheck);
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener?.("visibilitychange", () => {
+      if (document.visibilityState === "visible") runCheck();
     });
   }
 }
@@ -282,6 +285,7 @@ function startAndroidUpdateCheck() {
 async function checkAndroidUpdate(options = {}) {
   const manual = options.source === "manual";
   if (!androidUpdateBridge()) return { status: "unsupported" };
+  if (androidUpdateState.checking) return { status: "checking" };
 
   const installed = readAndroidInstalledVersion();
   if (!installed) return { status: "unsupported" };
@@ -296,7 +300,6 @@ async function checkAndroidUpdate(options = {}) {
     const manifest = await fetchAndroidUpdateManifest();
     if (manifest.versionCode > installed.versionCode) {
       androidUpdateState.latest = manifest;
-      androidUpdateState.lastResult = "update";
       androidUpdateState.status = "发现新版本 " + androidUpdateVersionLabel(manifest);
       saveAndroidUpdateStorage({ latest: manifest });
       if (!manual) {
@@ -312,12 +315,10 @@ async function checkAndroidUpdate(options = {}) {
 
     androidUpdateState.latest = null;
     androidUpdateState.bannerVisible = false;
-    androidUpdateState.lastResult = "current";
     androidUpdateState.status = "已是最新版本";
     saveAndroidUpdateStorage({ latest: null });
     return { status: "current", manifest };
   } catch (error) {
-    androidUpdateState.lastResult = "failed";
     androidUpdateState.status = manual ? "暂时无法连接更新服务，稍后再试。" : "暂时无法连接更新服务";
     return { status: "failed" };
   } finally {

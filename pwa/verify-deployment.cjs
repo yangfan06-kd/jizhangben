@@ -7,6 +7,7 @@ async function verifyDeployment({ url, site, headers = {} }) {
   const base = new URL(url);
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || !base.pathname.endsWith('/')) throw Error('需要固定、无凭据且以 / 结尾的 HTTPS 地址');
   const verified = verifySite(site), results = [];
+  const missingFiles = ['js/not-a-resource.js', 'api/health', '.env', 'backups/family.json'];
   async function inspect(file, expected, status = 200) {
     const target = new URL(file, base);
     if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname)) throw Error('禁止请求其他来源');
@@ -32,9 +33,9 @@ async function verifyDeployment({ url, site, headers = {} }) {
     const files = verified.files.filter(item => item.file !== 'index.html');
     for (let i = 0; i < files.length; i += 4) await Promise.all(files.slice(i, i + 4).map(item => inspect(item.file, item)));
     await inspect('', verified.files.find(item => item.file === 'index.html'));
-    for (const file of ['js/not-a-resource.js', 'api/health', '.env', 'backups/family.json']) await inspect(file, null, 404);
+    for (const file of missingFiles) await inspect(file, null, 404);
   }
-  return { date: new Date().toISOString(), url: base.href, buildId: verified.buildId, passed: results.every(item => item.passed) && results.length === 58,
+  return { date: new Date().toISOString(), url: base.href, buildId: verified.buildId, passed: results.every(item => item.passed) && results.length === verified.files.length + 1 + missingFiles.length,
     checked: results.length, results, realIPhone: 'pending', mobileNetwork: 'pending' };
 }
 async function readHiddenInput() {

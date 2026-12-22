@@ -24,7 +24,7 @@ function fixture(t) {
 
 test('deployment package is allowlisted, reproducible and keeps prior snapshots when sources change or fail', t => {
   const root = fixture(t), first = preparePackage({ root }), site = path.join(first.output, 'site');
-  assert.equal(first.fileCount, 53);
+  assert.equal(first.fileCount, 54);
   assert.equal(verifySite(site).fileCount, expectedFiles.length);
   assert.equal(fs.existsSync(path.join(site, 'review.json')), false);
   assert.equal(fs.existsSync(path.join(site, 'backups')), false);

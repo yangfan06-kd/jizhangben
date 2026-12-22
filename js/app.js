@@ -3,6 +3,97 @@
 
 if (typeof renderUiIcons === "function") renderUiIcons();
 
+
+const settingsMenu = document.getElementById("settingsMenu");
+const settingsModules = Array.from(document.querySelectorAll("#panelBook [data-settings-module]"));
+const settingsTitle = document.getElementById("settingsTitle");
+const settingsBackLabel = document.getElementById("settingsBackLabel");
+const appearanceButtons = Array.from(document.querySelectorAll("[data-appearance]"));
+
+function applyAppearance(theme, persist = false) {
+  const appearance = theme === "dark" ? "dark" : "light";
+  if (document.documentElement) document.documentElement.dataset.theme = appearance;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = appearance === "dark" ? "#141414" : "#f7f5f1";
+  window.JizhangbenAppearance?.apply(appearance === "dark");
+  appearanceButtons.forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.appearance === appearance));
+  });
+  if (persist) {
+    try { localStorage.setItem("jianbu.appearance", appearance); } catch (_) { /* The current session can still switch. */ }
+  }
+}
+
+function showSettingsModule(moduleName, { addHistory = false, focus = false } = {}) {
+  const module = settingsModules.find(panel => panel.dataset.settingsModule === moduleName);
+  settingsModules.forEach(panel => { panel.hidden = panel !== module; });
+  settingsMenu.hidden = Boolean(module);
+  settingsTitle.textContent = module?.dataset.title || "设置";
+  settingsBackLabel.textContent = module ? "返回设置" : "返回首页";
+  if (addHistory && module) {
+    window.history.pushState({ tab: "book", settingsModule: moduleName }, "", "#settings-" + moduleName);
+  }
+  if (focus) {
+    const target = module ? settingsTitle : settingsMenu.querySelector("[data-appearance], [data-open-settings]");
+    target?.focus({ preventScroll: true });
+  }
+  window.scrollTo(0, 0);
+}
+
+function backFromSettingsModule() {
+  if (uiState.activeTab !== "book" || !settingsMenu.hidden) return false;
+  if (window.history.state?.settingsModule) window.history.back();
+  else showSettingsModule(null, { focus: true });
+  return true;
+}
+
+settingsMenu.querySelectorAll("[data-open-settings]").forEach(button => {
+  button.addEventListener("click", () => showSettingsModule(button.dataset.openSettings, { addHistory: true, focus: true }));
+});
+appearanceButtons.forEach(button => button.addEventListener("click", () => applyAppearance(button.dataset.appearance, true)));
+try { applyAppearance(localStorage.getItem("jianbu.appearance")); } catch (_) { applyAppearance("light"); }
+
+const feedbackForm = document.getElementById("settingsFeedbackForm");
+if (feedbackForm?.dataset?.recipient) {
+  const message = document.getElementById("settingsFeedbackMessage");
+  const status = document.getElementById("settingsFeedbackStatus");
+  const recipient = feedbackForm.dataset.recipient;
+  function feedbackDraft() {
+    message.setCustomValidity(message.value.trim() ? "" : "请填写反馈内容");
+    if (!message.reportValidity()) return null;
+    const android = typeof readAndroidInstalledVersion === "function" ? readAndroidInstalledVersion() : null;
+    const platform = android ? "Android" : window.JIZHANGBEN_PWA_BUILD_ID ? "PWA" : "网页";
+    const version = android?.versionName || window.JIZHANGBEN_PWA_BUILD_ID?.slice(0, 12);
+    return {
+      subject: "简簿 · 用户反馈 · " + platform,
+      body: message.value.trim() + "\r\n\r\n平台 " + platform + (version ? "\r\n版本 " + version : "")
+    };
+  }
+  message.addEventListener("input", () => {
+    message.setCustomValidity("");
+    status.textContent = "";
+  });
+  feedbackForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const draft = feedbackDraft();
+    if (!draft) return;
+    status.textContent = "请在邮件应用内确认发送。若邮件没有打开，可以复制反馈。";
+    window.location.href = "mailto:" + recipient +
+      "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body);
+  });
+  document.getElementById("settingsFeedbackCopy").addEventListener("click", async () => {
+    const draft = feedbackDraft();
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText("收件人 " + recipient + "\n" + draft.subject + "\n\n" + draft.body);
+      status.textContent = "已复制收件地址和反馈内容。";
+    } catch (_) {
+      message.select();
+      status.textContent = "请手动复制选中的内容，发送至 " + recipient + "。";
+    }
+  });
+}
+
 // 浏览器返回沿用页面历史；Android 返回优先关闭弹层，再按页面来源返回。
 if (window.history && typeof window.history.replaceState === "function") {
   window.history.replaceState({ tab: "home" }, "", "#home");
@@ -28,6 +119,7 @@ if (window.history && typeof window.history.replaceState === "function") {
       return;
     }
     switchTab(tab, { fromHistory: true });
+    if (tab === "book") showSettingsModule(event.state?.settingsModule, { focus: true });
   });
 }
 
@@ -59,6 +151,7 @@ window.handleNativeBack = function handleNativeBack() {
     switchTab("record", { replaceHistory: true });
     return true;
   }
+  if (backFromSettingsModule()) return true;
   if (returnFromRecordEdit() || returnFromRecordEntry()) return true;
   if (returnFromReportDetail()) return true;
   if (uiState && uiState.activeTab && uiState.activeTab !== "home") {
@@ -108,6 +201,19 @@ document.getElementById("detailPeriodModePickerBtn").onclick = () => toggleCompa
 document.getElementById("filterCategoryPickerBtn").onclick = () => toggleCompactPicker("filterCategoryPickerBtn", "filterCategoryPickerMenu");
 document.getElementById("reimbursementLinkPickerBtn").onclick = () => toggleCompactPicker("reimbursementLinkPickerBtn", "reimbursementLinkPickerMenu");
 document.getElementById("refundLinkPickerBtn").onclick = () => toggleCompactPicker("refundLinkPickerBtn", "refundLinkPickerMenu");
+function refreshRefundLinkDateResults() {
+  renderRefundLinkOptions();
+  document.getElementById("refundLinkOptions").scrollTop = 0;
+}
+document.getElementById("refundLinkDate").oninput = refreshRefundLinkDateResults;
+document.getElementById("refundLinkDateClear").onclick = () => {
+  clearRefundLinkDateFilter();
+  refreshRefundLinkDateResults();
+};
+document.querySelectorAll("#refundModeSwitch button").forEach(button => {
+  button.onclick = () => selectRefundMode(button.dataset.refundMode);
+});
+["amount", "date"].forEach(id => document.getElementById(id).addEventListener("input", updateRefundHint));
 document.getElementById("loanLinkPickerBtn").onclick = () => toggleCompactPicker("loanLinkPickerBtn", "loanLinkPickerMenu");
 document.getElementById("payLinkPickerBtn").onclick = () => toggleCompactPicker("payLinkPickerBtn", "payLinkPickerMenu");
 document.getElementById("depositLinkPickerBtn").onclick = () => toggleCompactPicker("depositLinkPickerBtn", "depositLinkPickerMenu");
@@ -190,6 +296,7 @@ document.addEventListener("keydown", event => {
   }
 });
 document.addEventListener("click", event => {
+  if (event.composedPath().includes(document.getElementById("compactCalendarOverlay"))) return;
   if (!event.target.closest(".compact-picker")) closeCompactPickers();
 });
 document.getElementById("date").value = todayStr();
@@ -263,7 +370,9 @@ document.getElementById("bookSel").onchange = () => {
   switchBook(document.getElementById("bookSel").value);
 };
 document.getElementById("bookManageBtn").onclick = () => switchTab("book");
-document.getElementById("bookBackBtn").onclick = () => switchTab("home", { replaceHistory: true });
+document.getElementById("bookBackBtn").onclick = () => {
+  if (!backFromSettingsModule()) switchTab("home", { replaceHistory: true });
+};
 document.getElementById("bookSaveBtn").onclick = handleBookSave;
 document.getElementById("bookCancelBtn").onclick = resetBookForm;
 bindBudgetEvents();

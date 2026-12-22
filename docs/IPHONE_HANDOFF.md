@@ -6,7 +6,8 @@
 
 用户已借到 iPhone 16 Pro，口述 iOS 26.6.1。原 Sites 入口在手机直连下出现 Cloudflare
 拦截，用户明确授权采用其他测试来源并要求免费。Netlify 候选入口在一次手机 Wi-Fi 测试中
-能打开，但 HTML 注入破坏离线摘要且免费版徽标遮挡导航，未通过离线验收；原项目均保留。
+能打开，但 HTML 注入破坏离线摘要且免费版徽标遮挡导航，未通过离线验收；原站点已于
+2026-11-23 随 Netlify 账号一并删除，不要再引用。
 
 当前新的固定测试入口为 **https://jizhangben-iphone-test-2026.pages.dev/**，使用用户账号下的
 Cloudflare Pages Free 项目 `jizhangben-iphone-test-2026`。已发布同一程序构建，匿名 HTTPS

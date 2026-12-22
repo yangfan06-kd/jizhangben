@@ -47,7 +47,7 @@ function updateFormFields() {
   }
 }
 
-// 押金方向按钮（4 个：主动收 / 别人退回 / 主动付给别人 / 我退给别人）
+// 押金方向按两列展示，同一列的收付与退回相互对应。
 function renderDepositDirChips() {
   const box = document.getElementById("depositDirChips");
   box.innerHTML = "";
@@ -57,7 +57,9 @@ function renderDepositDirChips() {
     b.className = "chip";
     if (d.side === "income") b.classList.add("chip-income");
     else if (d.side === "expense") b.classList.add("chip-expense");
-    if (uiState.selectedDepositDir === d.key) b.classList.add("selected");
+    const selected = uiState.selectedDepositDir === d.key;
+    if (selected) b.classList.add("selected");
+    b.setAttribute("aria-pressed", String(selected));
     b.textContent = d.label;
     b.onclick = () => { uiState.selectedDepositDir = d.key; updateFormFields(); };
     box.appendChild(b);

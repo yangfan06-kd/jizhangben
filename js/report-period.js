@@ -59,20 +59,30 @@ function openReportCategoryRecords(category, side) {
   return true;
 }
 
+function reportCategoryFor(record, side) {
+  if (side === "income" && record.type === "退款" && record.refundMode === "out") {
+    return refundEffect(record).original?.category || "未分类";
+  }
+  return record.category || "未分类";
+}
+
 function aggregateReportCategories(records) {
   const categories = new Map();
   let incomeCents = 0, expenseCents = 0;
+  function add(record, side, cents) {
+    if (!cents) return;
+    const name = reportCategoryFor(record, side);
+    const item = categories.get(name) || { category: name, incomeCents: 0, expenseCents: 0 };
+    item[side + "Cents"] += cents;
+    categories.set(name, item);
+  }
   records.forEach(record => {
     const income = toCents(incomeEffect(record));
     const expense = toCents(expenseEffect(record));
     incomeCents += income;
     expenseCents += expense;
-    if (!income && !expense) return;
-    const name = record.category || "未分类";
-    const item = categories.get(name) || { category: name, incomeCents: 0, expenseCents: 0 };
-    item.incomeCents += income;
-    item.expenseCents += expense;
-    categories.set(name, item);
+    add(record, "income", income);
+    add(record, "expense", expense);
   });
   return {
     incomeCents, expenseCents,
@@ -129,6 +139,7 @@ function bindReportPeriodEvents() {
   const select = document.getElementById("reportPeriodMode");
   if (!select) return;
   document.getElementById("reportPeriodPickerBtn").onclick = () => toggleCompactPicker("reportPeriodPickerBtn", "reportPeriodPickerMenu");
+  document.getElementById("reportExclusionToggle").onclick = () => toggleCompactPicker("reportExclusionToggle", "reportExclusionMenu");
   select.onchange = event => updateReportPeriod({ periodMode: event.target.value });
   document.getElementById("reportMonthInput").onchange = event => updateReportPeriod({ month: event.target.value });
   document.getElementById("reportYearInput").onchange = event => updateReportPeriod({ year: event.target.value });

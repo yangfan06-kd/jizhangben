@@ -203,7 +203,7 @@ function setAuthMode(mode) {
   const passwordHint = document.getElementById("authPasswordHint");
   const passwordInput = document.getElementById("authPassword");
   const confirmInput = document.getElementById("authPasswordConfirm");
-  if (title) title.textContent = authMode === "register" ? "创建账号" : "登录记账本";
+  if (title) title.textContent = authMode === "register" ? "创建账号" : "登录简簿";
   if (nameField) nameField.hidden = authMode !== "register";
   if (confirmField) confirmField.hidden = authMode !== "register";
   if (passwordHint) passwordHint.textContent = authMode === "register"

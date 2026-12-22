@@ -92,7 +92,37 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\mobile\release.ps1 -Versio
 | 签名校验 | `CN=Fan Yang, O=Independent Developer`，RSA 4096，v2 方案通过 |
 | 源码校验 | 包内 `js/app.js` 与工作区文件哈希一致 |
 
-注：脚本用 `npx cap copy android` 而不是 `npx cap sync`。`cap sync` 的插件更新步骤会先删除整个 `capacitor-cordova-android-plugins` 目录再重建，触发工作区的批量删除保护；`cap copy` 只刷新网页资源，插件集未变时完全够用。**新增或升级 Capacitor 插件后，仍需手动跑一次 `npx cap sync android`。**
+注：脚本用 `npx cap copy android` 而不是 `npx cap sync`。`cap sync` 的插件更新步骤会先删除整个 `capacitor-cordova-android-plugins` 目录再重建，触发工作区的批量删除保护。但 `cap copy` 刷新网页资源时同样会整目录删除 `assets/public`（约 80 个文件），现在也会被拦下并打印 `[safe-delete]` 错误——所以构建脚本已经不再把它的失败当致命错误，而是：写配置这一步照旧由它完成，网页资源统一用 `robocopy /MIR` 镜像，再对整棵树（40 个文件逐个 SHA-256）做校验，不一致就拒绝出包。日志里看到那条红色报错属正常，只要后面出现「网页资源已用 robocopy 同步」或直接编译即可。**新增或升级 Capacitor 插件后，仍需手动跑一次 `npx cap sync android`。**
+
+### 应用图标（2026-11-22 起统一）
+
+图标只有一处来源：`tools/make-icons.cjs`。它用和落地页 `.f-mark` 完全相同的样式（黑底 `#0a0a0a`、圆角 25%、白色 `F`、Arial 800、字高为画布的 64%）渲染，保证桌面图标、浏览器标签、PWA 三处长得一样。
+
+**两套比例，别搞混**：传统图标 / 圆形 / PWA 的白色墨迹占画布 **45.8%**（就是站点 64px 方块的 29/64）；自适应前景层只占 **30.7%**，因为 Android 8+ 会把 108dp 图层放大 1.5 倍再裁到 72dp 视口，30.7% × 1.5 ≈ 46%，桌面上看到的大小才和网站一致。前景层如果也画 45.8%，桌面上就是 68.8%，肉眼一看就「字太大」——2.15 就是这个错。
+
+```powershell
+cd G:\project\jizhangben-publish
+node tools/make-icons.cjs
+```
+
+一次写出 19 个文件：
+
+| 用途 | 产出 |
+| --- | --- |
+| 安卓传统图标 | `res/mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher.png`（48/72/96/144/192，圆角外透明） |
+| 圆形启动器 | 同目录 `ic_launcher_round.png` |
+| 自适应前景 | 同目录 `ic_launcher_foreground.png`（只有白字、背景透明，字比传统图标小 1/3，底色由 `values/ic_launcher_background.xml` 提供，值 `#0A0A0A`） |
+| PWA | `pwa/icons/app-192.png`、`app-512.png`、`apple-touch-icon.png`（满幅不透明，形状交给系统裁） |
+| 站点 | `site/assets/app-icon.png`（apple-touch-icon）、`favicon.svg` 与 `site/favicon.svg` |
+
+`favicon.svg` 里的 `F` 不是字体文本，是从渲染结果量出来的多边形（`M35.44 29.25 …`），换机器不会有字体差异。改图标时重新渲染后，用 `tools/lib/png.cjs` 复核：传统 / 圆形 / PWA 图标的墨迹高度应为画布的 45.8%，自适应前景应为 30.7%；每张图墨迹中心与画布中心偏差 ≤1px，四角 alpha 必须为 0。
+
+两个无头渲染的坑（脚本已处理，改脚本时别踩回去）：
+
+- 无头窗口有最小宽度（约 492px），用 `100vw` 排版会被撑大后再裁切成 192px，图标会「放大到只看见一角」。所以尺寸一律写死像素，并用 `position: fixed; top:0; left:0` 对齐截图原点。
+- 文字默认走次像素抗锯齿，小尺寸会出现橙蓝彩边。加 `--disable-lcd-text` 才是灰度边缘。
+
+**换图标必须发新版本**：图标编在 APK 里，已装用户只有安装更高 `versionCode` 的包才会看到变化。
 
 ### 迁移警告（换包前必读）
 

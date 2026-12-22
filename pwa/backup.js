@@ -120,14 +120,14 @@
       if (method === 'save') {
         if (typeof window.showSaveFilePicker !== 'function') throw Error('unsupported');
         // 不在系统弹窗前等待异步读取，以保留这次按钮点击的用户激活。
-        const handle = await window.showSaveFilePicker({ suggestedName: snapshot.fileName, types: [{ description: '记账本备份', accept: { 'application/json': ['.json'] } }] });
+        const handle = await window.showSaveFilePicker({ suggestedName: snapshot.fileName, types: [{ description: '简簿备份', accept: { 'application/json': ['.json'] } }] });
         stream = await handle.createWritable(); await stream.write(snapshot.content); await stream.close(); written = true;
         if (await (await handle.getFile()).text() !== snapshot.content) throw Error('verify_failed');
         recordAction('verified', method, snapshot, true); report('已写入并核对备份文件。请保留这份文件，定期另存新备份。');
       } else if (method === 'share') {
         const file = new File([snapshot.content], snapshot.fileName, { type: 'application/json' });
         if (!navigator.canShare?.({ files: [file] }) || typeof navigator.share !== 'function') throw Error('unsupported');
-        await navigator.share({ files: [file], title: '记账本备份' });
+        await navigator.share({ files: [file], title: '简簿备份' });
         recordAction('shared', method, snapshot); lastExport = snapshot;
         el('pwaBackupConfirmFile').hidden = false;
         report('已交给系统分享，尚未确认保存。请选择“存储到文件”，并在“文件”中核对后再确认。');

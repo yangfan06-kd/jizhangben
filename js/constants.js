@@ -66,8 +66,8 @@ const FLOW_TYPES = ["支出", "收入", "转账", "余额", "借贷", "代付", 
 // 押金的 4 个方向：side 表示收支口径，flow 表示资金进出。
 const DEPOSIT_DIRS = [
   { key: "收", label: "主动收", side: "neutral", flow: "in" },
-  { key: "退", label: "我退给别人", side: "neutral", flow: "out" },
   { key: "付", label: "主动付给别人", side: "neutral", flow: "out" },
+  { key: "退", label: "我退给别人", side: "neutral", flow: "out" },
   { key: "退回", label: "别人退回", side: "neutral", flow: "in" }
 ];
 

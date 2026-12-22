@@ -69,18 +69,20 @@ function renderLinkedRecordPicker(select, button, menu, items, emptyText, presen
     ? `${esc(titleOf(selectedItem.record) + " · " + (selectedItem.record.date || ""))}<span aria-hidden="true">⌄</span>`
     : `${esc(emptyText)}<span aria-hidden="true">⌄</span>`;
   button.classList.toggle("has-value", Boolean(selectedItem));
-  menu.innerHTML = items.length ? items.map(item => {
+  const visibleItems = presentation.date ? items.filter(item => item.record.date === presentation.date) : items;
+  menu.innerHTML = visibleItems.length ? visibleItems.map(item => {
     const date = esc(item.record.date || "日期未记录");
     const title = esc(titleOf(item.record));
     const note = esc((item.record.note || "").trim());
     const selected = String(item.record.id) === select.value;
     return `<button class="compact-picker-option special-expense-option${selected ? " selected" : ""}" type="button" role="option" data-linked-record-id="${esc(item.record.id)}" aria-selected="${selected ? "true" : "false"}"><span class="special-expense-option-main"><span class="special-expense-option-title">${title}</span><span class="special-expense-option-meta">${date}${note ? " · " + note : ""}</span></span><span class="special-expense-option-amount">${esc(amountLabel)} ¥${item.remaining.toFixed(2)}</span></button>`;
-  }).join("") : `<div class="compact-picker-empty">${esc(presentation.emptyMessage || "没有可关联的原支出")}</div>`;
+  }).join("") : `<div class="compact-picker-empty" role="status">${esc(presentation.date ? "这天没有可关联的账目" : presentation.emptyMessage || "没有可关联的原支出")}</div>`;
   menu.querySelectorAll("[data-linked-record-id]").forEach(optionButton => {
     optionButton.onclick = () => {
       select.value = optionButton.dataset.linkedRecordId;
       renderLinkedRecordPicker(select, button, menu, items, emptyText, presentation);
       if (typeof closeCompactPickers === "function") closeCompactPickers();
+      presentation.onSelect?.();
     };
   });
 }
@@ -104,33 +106,95 @@ function updateReimbursementFields() {
   if (isReimbursement) renderReimbursementLinkOptions();
 }
 
-function refundOriginalOptions() {
+function refundOriginalOptions(outgoing) {
+  const editing = dataState.records.find(record => String(record.id) === String(uiState.editingRecordId));
   return (Array.isArray(dataState.records) ? dataState.records : [])
     .map((record, index) => ({ record, index }))
-    .filter(item => (item.record.type === "支出" || (item.record.type === "代付" && item.record.payMode === "转为支出")) && expenseEffect(item.record) > 0)
-    .filter(item => String(item.record.id) !== String(uiState.editingRecordId || ""))
-    .map(item => ({ ...item, remaining: refundOutstandingFor(item.record, dataState.records, uiState.editingRecordId) }))
-    .filter(item => item.remaining > 0)
+    .filter(item => refundOriginalAmount(item.record, outgoing) > 0)
+    .map(item => ({ ...item, remaining: refundOutstandingFor(item.record, dataState.records, uiState.editingRecordId, outgoing) }))
+    .filter(item => item.remaining > 0 || (outgoing && editing?.refundMode === "out" &&
+      String(editing.refundLinkId) === String(item.record.id)))
     .sort((a, b) => String(b.record.date || "").localeCompare(String(a.record.date || "")) || b.index - a.index);
 }
 
 function renderRefundLinkOptions() {
   const select = document.getElementById("refundLinkSel");
   if (!select) return;
+  const outgoing = uiState.selectedRefundMode === "out";
+  const originalLabel = outgoing ? "原收入" : "原支出";
+  const menu = document.getElementById("refundLinkOptions");
+  const date = document.getElementById("refundLinkDate")?.value || "";
+  const clear = document.getElementById("refundLinkDateClear");
+  if (clear) clear.disabled = !date;
+  menu?.setAttribute("aria-label", "选择" + originalLabel);
   renderLinkedRecordPicker(
     select,
     document.getElementById("refundLinkPickerBtn"),
-    document.getElementById("refundLinkPickerMenu"),
-    refundOriginalOptions(),
-    "请选择原支出"
+    menu,
+    withRecordCalculationIndex(dataState.records, () => refundOriginalOptions(outgoing)),
+    "请选择" + originalLabel,
+    {
+      date,
+      ...(outgoing ? {
+        titleOf: record => (record.category || "原收入") + " · ¥" + amountOf(record).toFixed(2),
+        amountLabel: "剩余可退",
+        emptyMessage: "没有可关联的原收入"
+      } : {}),
+      onSelect: updateRefundHint
+    }
   );
+  updateRefundHint();
+}
+
+function updateRefundHint() {
+  const hint = document.getElementById("refundHint");
+  if (!hint || uiState.selectedType !== "退款") return;
+  if (uiState.selectedRefundMode !== "out") {
+    hint.textContent = "退款会先抵减原支出，超过原支出的部分再计为收入。";
+    return;
+  }
+  const linkId = document.getElementById("refundLinkSel").value;
+  const original = linkId ? calculationOriginal(dataState.records, linkId) : null;
+  if (!original) {
+    hint.textContent = "退回会先冲减原收入，超过可退余额的部分计为支出。";
+    return;
+  }
+  const editingId = uiState.editingRecordId;
+  const remaining = refundOutstandingFor(original, dataState.records, editingId, true);
+  hint.textContent = "剩余可退 ¥" + remaining.toFixed(2);
+  const amountCents = toCents(recordAmountValue());
+  if (amountCents <= 0) return;
+  const draft = { id: editingId ?? nextId(dataState.records), type: "退款", refundMode: "out",
+    refundLinkId: linkId, amountCents, date: document.getElementById("date").value };
+  const records = editingId === null ? [...dataState.records, draft]
+    : dataState.records.map(record => String(record.id) === String(editingId) ? draft : record);
+  const effect = refundEffect(draft, records);
+  hint.textContent += " · 冲减收入 ¥" + effect.applied.toFixed(2) + " · 计为支出 ¥" + effect.excess.toFixed(2);
+}
+
+function selectRefundMode(mode) {
+  const outgoing = mode === "out";
+  if (outgoing === (uiState.selectedRefundMode === "out")) return;
+  uiState.selectedRefundMode = outgoing ? "out" : null;
+  document.getElementById("refundLinkSel").value = "";
+  clearRefundLinkDateFilter();
+  closeCompactPickers();
+  updateFormFields();
 }
 
 function updateRefundFields() {
   const isRefund = uiState.selectedType === "退款";
   const linkField = document.getElementById("refundLinkField");
   if (linkField) linkField.style.display = isRefund ? "block" : "none";
-  if (isRefund) renderRefundLinkOptions();
+  if (!isRefund) return;
+  const outgoing = uiState.selectedRefundMode === "out";
+  document.querySelectorAll("#refundModeSwitch button").forEach(button =>
+    button.setAttribute("aria-pressed", String((button.dataset.refundMode === "out") === outgoing)));
+  const label = document.getElementById("refundLinkLabel");
+  if (label) label.textContent = outgoing ? "关联原收入" : "关联原支出";
+  const accountLabel = document.getElementById("recordAccountLabel");
+  if (accountLabel) accountLabel.textContent = outgoing ? "付款账户" : "账户";
+  renderRefundLinkOptions();
 }
 
 function isLoanOriginalMode(mode) {

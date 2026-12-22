@@ -68,6 +68,7 @@ function saveRecordDraft() {
     depositDir: uiState.selectedDepositDir,
     loanMode: uiState.selectedLoanMode,
     payMode: uiState.selectedPayMode,
+    refundMode: uiState.selectedRefundMode,
     transferMode: uiState.selectedTransferMode,
     expression,
     fields
@@ -85,6 +86,7 @@ function restoreRecordDraft(draft) {
     uiState.selectedDepositDir = draft.depositDir || null;
     uiState.selectedLoanMode = draft.loanMode || null;
     uiState.selectedPayMode = draft.payMode || null;
+    uiState.selectedRefundMode = draft.refundMode === "out" ? "out" : null;
     uiState.selectedTransferMode = draft.transferMode || null;
     renderTypeChips();
     renderCategoryChips();
@@ -96,6 +98,7 @@ function restoreRecordDraft(draft) {
       if (field.type === "checkbox") field.checked = value === true;
       else field.value = String(value);
     });
+    if (uiState.selectedType === "退款" && typeof updateRefundFields === "function") updateRefundFields();
     if (typeof syncRecordTimeFieldDisplay === "function") syncRecordTimeFieldDisplay();
     if (typeof setRecordKeyboardExpression === "function") {
       setRecordKeyboardExpression(String(draft.expression || draft.fields.amount || ""));

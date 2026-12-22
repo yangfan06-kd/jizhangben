@@ -11,6 +11,32 @@ function loadCharts(runtime) {
   runtime.run(fs.readFileSync(path.join(__dirname, "..", "js/charts.js"), "utf8"));
 }
 
+test("主动退回跨月冲减原收入，超额计支出，编辑和删除会重新计算", () => {
+  const runtime = createRuntime();
+  runtime.run(`dataState.records = [
+    {id:1,type:"收入",category:"兼职",amountCents:10000,account:1,date:"2026-11-27"},
+    {id:2,type:"退款",category:"其他",refundMode:"out",refundLinkId:"1",amountCents:3000,account:2,date:"2026-12-01"},
+    {id:3,type:"退款",category:"其他",refundMode:"out",refundLinkId:"1",amountCents:8000,account:2,date:"2026-12-02"}
+  ];`);
+  const result = value(runtime, "withRecordCalculationIndex(dataState.records, () => aggregateReportCategories(dataState.records.slice(1)))");
+  assert.equal(result.incomeCents, -10000);
+  assert.equal(result.expenseCents, 1000);
+  assert.deepEqual(result.categories, [
+    {category:"兼职", incomeCents:-10000, expenseCents:0},
+    {category:"其他", incomeCents:0, expenseCents:1000}
+  ]);
+  assert.equal(runtime.run('refundOutstandingFor(dataState.records[0],dataState.records,3,true)'),70);
+  assert.equal(runtime.run('flowDir(dataState.records[2])'),"out");
+  assert.equal(runtime.run('amountText(dataState.records[2]).text'),"−¥80.00");
+  assert.equal(runtime.run('computeBalancesFor([{id:1,kind:"资金",initialCents:0},{id:2,kind:"资金",initialCents:15000}],dataState.records)[2]'),40);
+  runtime.run("dataState.records[1].amountCents=4000");
+  assert.equal(runtime.run("expenseEffect(dataState.records[2])"),20);
+  runtime.run("dataState.records.splice(1,1)");
+  assert.equal(runtime.run("incomeEffect(dataState.records[1])"),-80);
+  runtime.run("dataState.records.shift()");
+  assert.equal(runtime.run("expenseEffect(dataState.records[0])"),80);
+});
+
 test("首页日期刻度覆盖首日与当天且不在末尾追加相邻日期", () => {
   const runtime = createRuntime();
   loadCharts(runtime);

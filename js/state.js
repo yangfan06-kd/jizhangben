@@ -40,6 +40,7 @@ const uiState = {
   selectedDepositDir: null,
   selectedLoanMode: null,
   selectedPayMode: null,
+  selectedRefundMode: null,
   selectedTransferMode: null,
   balanceTargetAccountId: null,
   balanceTargetRecordId: null,

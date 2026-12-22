@@ -128,7 +128,7 @@ function createLedgerBackup(entries = appStorage.entries("jizhangben_")) {
     exportedAt: new Date().toISOString(),
     storage: storage
   };
-  const fileName = "记账本备份_" + todayStr() + ".json";
+  const fileName = "简簿备份_" + todayStr() + ".json";
   const content = JSON.stringify(data, null, 2);
   return { fileName, content, data };
 }

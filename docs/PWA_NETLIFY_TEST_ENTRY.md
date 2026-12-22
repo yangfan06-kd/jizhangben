@@ -1,5 +1,10 @@
 # Netlify 备用测试入口与当前阻塞
 
+> **已作废（2026-11-23）**：用户决定不再使用 Netlify，该站点 `fascinating-fenglisu-7a1995` 与账号一并删除，
+> `https://fascinating-fenglisu-7a1995.netlify.app/` 不再可用。iPhone 端只保留
+> `https://jizhangben-iphone-test-2026.pages.dev/`（Cloudflare Pages）。以下全文仅作历史记录，
+> 不要据此再选 Netlify 入口，也不要把当时的检查结果当现状。
+
 记录日期：2026-11-17。仅记录本窗口实际操作及设备反馈，不代表真机验收通过。
 
 ## 授权与入口

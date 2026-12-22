@@ -53,7 +53,7 @@ function build({ root = path.resolve(__dirname, '..'), storagePreview = false } 
   html = html.replace('initial-scale=1.0', 'initial-scale=1.0, viewport-fit=cover')
     .replace('</head>', `<meta name="theme-color" content="#F7F5F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="记账本预览">
+<meta name="apple-mobile-web-app-title" content="简簿">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -74,7 +74,7 @@ function build({ root = path.resolve(__dirname, '..'), storagePreview = false } 
   buffers.set('runtime-config.js', Buffer.from('window.JIZHANGBEN_OFFLINE_MODE = true;\nwindow.JIZHANGBEN_API_BASE_URL = null;\nwindow.JIZHANGBEN_PWA_PREVIEW = true;\n' +
     (storagePreview ? 'document.documentElement.classList.add("pwa-storage-loading");\nwindow.JIZHANGBEN_PWA_BUILD_ID="__PWA_BUILD_ID__";\n' : '')));
   buffers.set('manifest.webmanifest', Buffer.from(JSON.stringify({
-    id: './', name: '记账本预览', short_name: '记账本预览', lang: 'zh-CN',
+    id: './', name: '简簿', short_name: '简簿', lang: 'zh-CN',
     description: '中文本机记账应用的网页预览版，仅用于测试',
     start_url: './', scope: './', display: 'standalone',
     background_color: '#F7F5F1', theme_color: '#F7F5F1',

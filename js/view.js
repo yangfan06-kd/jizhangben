@@ -46,21 +46,25 @@ function detailPeriodRecords(period) {
   return recordsInDetailPeriod(dataState.records, period);
 }
 
-// 只读选取最近五笔，最多保留五个候选，不对原数组排序或建立持久化副本。
+// 流水展示顺序：日期从新到旧；同一天按记录时间从早到晚；同一时间沿用原记账顺序（后记的在前）；没有时间的记录排在当天最后。
+function compareRecordsForDisplay(a, b) {
+  const dateCompare = String((b && b.date) || "").localeCompare(String((a && a.date) || ""));
+  if (dateCompare) return dateCompare;
+  const timeA = recordTimeOf(a && a.time);
+  const timeB = recordTimeOf(b && b.time);
+  if (timeA || timeB) {
+    if (!timeA) return 1;
+    if (!timeB) return -1;
+    if (timeA !== timeB) return timeA < timeB ? -1 : 1;
+  }
+  const idA = Number(a && a.id), idB = Number(b && b.id);
+  if (Number.isFinite(idA) && Number.isFinite(idB)) return idB - idA;
+  return 0;
+}
+
+// 只读选取最近五笔，不修改原数组，不建立持久化副本。
 function homeRecentRecords() {
-  const recent = [];
-  dataState.records.forEach(record => {
-    const index = recent.findIndex(other => {
-      const dateOrder = String(record.date || "").localeCompare(String(other.date || ""));
-      if (dateOrder) return dateOrder > 0;
-      const left = Number(record.id), right = Number(other.id);
-      return Number.isFinite(left) && Number.isFinite(right) ? left > right : true;
-    });
-    if (index !== -1) recent.splice(index, 0, record);
-    else if (recent.length < 5) recent.push(record);
-    if (recent.length > 5) recent.pop();
-  });
-  return recent;
+  return [...dataState.records].sort(compareRecordsForDisplay).slice(0, 5);
 }
 
 function renderHomeRecentRecords() {
@@ -318,8 +322,9 @@ function toggleCompactPicker(buttonId, menuId) {
   menu.hidden = !willOpen;
   button.setAttribute("aria-expanded", willOpen ? "true" : "false");
   if (willOpen) {
-    const selected = menu.querySelector(".compact-picker-option.selected");
-    if (selected) menu.scrollTop = Math.max(0, selected.offsetTop - 4);
+    const options = menu.querySelector('[role="listbox"]') || menu;
+    const selected = options.querySelector(".compact-picker-option.selected");
+    if (selected) options.scrollTop = Math.max(0, selected.offsetTop - 4);
   }
 }
 
@@ -404,10 +409,8 @@ function renderListContents(continuation) {
     }
     empty.style.display = "none";
 
-    // 按日期从新到旧排（同一天按 id 大的在前 = 后记的在前）
-    sorted = [...filtered].sort((a, b) =>
-      b.date.localeCompare(a.date) || b.id - a.id
-    );
+    // 按日期从新到旧排；同一天按时间从早到晚；同一时间沿用原记账顺序（id 大的在前 = 后记的在前）；没有时间的排当天最后。
+    sorted = [...filtered].sort(compareRecordsForDisplay);
   } else sorted = continuation.sorted;
   const dailyTotals = append ? continuation.dailyTotals : detailDailyTotals(sorted);
   const visibleCount = Math.max(detailPageSize, uiState.detailVisibleCount || detailPageSize);
@@ -506,8 +509,11 @@ function renderListContents(continuation) {
       }
       if (r.type === "退款") {
         const effect = typeof refundEffect === "function" ? refundEffect(r) : { original: null, excess: 0 };
-        noteText = (effect.original ? "原支出 ¥" + amountOf(effect.original).toFixed(2) : "未关联原支出") +
-          (effect.excess > 0 ? " · 超出部分计收入 ¥" + effect.excess.toFixed(2) : "") +
+        const outgoing = r.refundMode === "out";
+        const originalLabel = outgoing ? "原收入" : "原支出";
+        noteText = (outgoing ? "主动退回 · " : "") +
+          (effect.original ? originalLabel + " ¥" + amountOf(effect.original).toFixed(2) : "未关联" + originalLabel) +
+          (effect.excess > 0 ? " · 超出部分计" + (outgoing ? "支出" : "收入") + " ¥" + effect.excess.toFixed(2) : "") +
           (noteText ? " · " + noteText : "");
       }
 
@@ -588,7 +594,7 @@ function renderSelectedCategoryTotal(box) {
   });
   let totalCents = 0;
   records.forEach(record => {
-    if (record.type === "报销" || record.type === "退款") {
+    if (record.type === "报销" || (record.type === "退款" && record.refundMode !== "out")) {
       const effect = record.type === "报销" ? reimbursementEffect(record) : refundEffect(record);
       const original = effect.original;
       if ((original && original.category === category) || (!original && record.category === category)) {
@@ -804,7 +810,10 @@ function switchTab(tab, options = {}) {
     if (typeof renderReportPeriodControls === "function") renderReportPeriodControls();
     renderChart();
   }
-  if (tab === "book") renderBookList();
+  if (tab === "book") {
+    if (currentTab !== "book" && !options.fromHistory && typeof showSettingsModule === "function") showSettingsModule(null);
+    renderBookList();
+  }
   if (tab === "categorySystem" && typeof renderCategorySystem === "function") renderCategorySystem();
   if (tab === "fixedIncome" && typeof renderFixedIncomeSettings === "function") renderFixedIncomeSettings();
   if (tab === "budget" && typeof renderBudgetPage === "function") renderBudgetPage();

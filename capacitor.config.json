@@ -1,6 +1,6 @@
 {
   "appId": "com.jizhangben.app",
-  "appName": "记账本",
+  "appName": "简簿",
   "webDir": "mobile/www",
   "server": {
     "androidScheme": "http",

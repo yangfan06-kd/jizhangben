@@ -82,7 +82,7 @@ nav.bottom-nav .bottom-record-tab .bottom-plus-icon {
 .pwa-backup [hidden], #pwaBackupReminder[hidden] { display: none; }
 #pwaBackupConfirmFile[hidden] { display: none; }
 .pwa-offline { font-size: .8125rem; line-height: 1.6; margin: 8px 0 12px; color: #4d5651; }
-.pwa-offline summary { cursor: pointer; padding: 6px 0; color: #176d52; }
+.pwa-offline summary { cursor: pointer; padding: 6px 0; color: #424846; }
 .pwa-offline p { margin: 8px 0; }
 .pwa-offline [hidden] { display: none; }
 .pwa-update-section {
@@ -100,23 +100,24 @@ nav.bottom-nav .bottom-record-tab .bottom-plus-icon {
   overflow-wrap: anywhere;
 }
 .pwa-update-section summary::-webkit-details-marker { display: none; }
-.pwa-update-state { margin-inline-start: auto; color: #4b655b; text-align: end; }
+.pwa-update-state { margin-inline-start: auto; color: #515755; text-align: end; }
 .pwa-update-arrow { flex: none; font-size: 1.25rem; line-height: 1; }
 .pwa-update-section details[open] .pwa-update-arrow { transform: rotate(90deg); }
 .pwa-update-section .pwa-backup-actions { padding-bottom: 10px; }
-#bookManageBtn[data-pwa-update] .tab-icon { position: relative; }
-#bookManageBtn[data-pwa-update] .tab-icon::after {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: -6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #bb452e;
-}
 #pwaResourceFailure { position: fixed; z-index: 2500; inset: 20% 16px auto; padding: 20px; background: #fff; color: #24484f; font-size: 16px; line-height: 1.7; }
 #pwaResourceFailure button { display: block; min-height: 44px; margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+:root[data-theme="dark"] .bottom-nav::before {
+  background: #242424;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] :is(#pwaStorageGate, #pwaResourceFailure) { background: var(--card); color: var(--ink); border-color: var(--line); box-shadow: none; }
+:root[data-theme="dark"] :is(.pwa-backup, .pwa-backup-history, .pwa-offline, .pwa-update-state, .pwa-prototype-note) { color: var(--muted); }
+:root[data-theme="dark"] :is(.pwa-backup-panel h4, .pwa-update-section summary, .pwa-install strong) { color: var(--ink); }
+:root[data-theme="dark"] :is(.pwa-install a, .pwa-prototype-note a) { color: var(--expense); }
+:root[data-theme="dark"] .pwa-backup .warn { color: var(--income); }
